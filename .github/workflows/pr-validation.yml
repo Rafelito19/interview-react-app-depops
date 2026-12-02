@@ -9,5 +9,73 @@ permissions:
   security-events: write
 
 jobs:
-  validation:
-    uses: ./.github/workflows/ci.yml
+  application:
+    name: Test and build application
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone application source
+        run: git clone --depth 1 https://github.com/InvestorFlow-Public/interview-react-app.git application
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: application/my-app/package-lock.json
+
+      - name: Install dependencies
+        working-directory: application/my-app
+        run: npm ci
+
+      - name: Dependency security check
+        working-directory: application/my-app
+        run: npm audit --omit=dev
+
+      - name: Unit tests
+        working-directory: application/my-app
+        run: CI=true npm test -- --watchAll=false
+
+      - name: Application build
+        working-directory: application/my-app
+        run: npm run build
+
+  static-analysis:
+    name: Static code analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+
+      - uses: github/codeql-action/analyze@v3
+
+  terraform:
+    name: Terraform validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform formatting
+        run: terraform fmt -check -recursive
+
+      - name: Terraform initialization and validation
+        shell: bash
+        run: |
+          cd terraform/build
+          terraform init -backend=false
+          terraform validate
+
+          cd ../deploy
+          terraform init -backend=false
+          terraform validate
+
+          for environment in dev qa stg prd; do
+            terraform plan -input=false -var-file="environments/$environment.tfvars" -var="build_number=1"
+          done
