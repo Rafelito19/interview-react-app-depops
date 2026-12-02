@@ -1,0 +1,81 @@
+name: Promote build to an environment
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        type: choice
+        options: [dev, qa, stg, prd]
+      build_number:
+        description: Build number for DEV only; leave empty for QA/STG/PRD
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    name: Promote to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve build number
+        shell: bash
+        run: |
+          set -euo pipefail
+          environment="${{ inputs.environment }}"
+          if [[ "$environment" != "dev" && -n "${{ inputs.build_number }}" ]]; then
+            echo "Build number is allowed only for DEV; omit it for $environment." >&2
+            exit 1
+          fi
+          if [[ "$environment" == "dev" ]]; then
+            test -n "${{ inputs.build_number }}"
+            echo "BUILD_NUMBER=${{ inputs.build_number }}" >> "$GITHUB_ENV"
+          elif [[ "$environment" == "qa" ]]; then
+            test -f dist/deployments/dev/deployment.json
+            build=$(python3 -c 'import json; print(json.load(open("dist/deployments/dev/deployment.json"))["artifact_version"])')
+            echo "BUILD_NUMBER=$build" >> "$GITHUB_ENV"
+          elif [[ "$environment" == "stg" ]]; then
+            test -f dist/deployments/qa/deployment.json
+            build=$(python3 -c 'import json; print(json.load(open("dist/deployments/qa/deployment.json"))["artifact_version"])')
+            echo "BUILD_NUMBER=$build" >> "$GITHUB_ENV"
+          else
+            test -f dist/deployments/stg/deployment.json
+            build=$(python3 -c 'import json; print(json.load(open("dist/deployments/stg/deployment.json"))["artifact_version"])')
+            echo "BUILD_NUMBER=$build" >> "$GITHUB_ENV"
+          fi
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: interview-react-app-${{ env.BUILD_NUMBER }}
+          path: input-artifact
+
+      - name: Verify build number and integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip=$(find input-artifact -name "interview-react-app-$BUILD_NUMBER.zip" -print -quit)
+          test -n "$zip"
+          sha256sum -c "${zip}.sha256"
+          unzip -tq "$zip" >/dev/null
+          metadata=$(mktemp)
+          unzip -p "$zip" build.json > "$metadata"
+          python3 - "$metadata" "$BUILD_NUMBER" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              data = json.load(handle)
+          if data.get("version") != sys.argv[2]:
+              raise SystemExit("Artifact metadata build number mismatch")
+          PY
+
+      - name: Simulate local deployment
+        run: |
+          zip=$(find input-artifact -name "interview-react-app-$BUILD_NUMBER.zip" -print -quit)
+          ENVIRONMENT=${{ inputs.environment }} ARTIFACT="$zip" scripts/deploy.sh

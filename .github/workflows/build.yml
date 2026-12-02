@@ -1,0 +1,94 @@
+name: Build and package
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, test, and publish artifact
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show build stages
+        run: |
+          echo "[1/8] Source checked out"
+          echo "[2/8] Installing npm dependencies"
+          echo "[3/8] Running tests"
+          echo "[4/8] Building application"
+          echo "[5/8] Running static code analysis"
+          echo "[6/8] Validating Terraform"
+          echo "[7/8] Packaging numbered artifact"
+          echo "[8/8] Publishing artifact"
+
+      - name: Clone application source
+        run: |
+          echo "[1/8] Cloning application repository"
+          git clone --depth 1 https://github.com/InvestorFlow-Public/interview-react-app.git application
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: application/my-app/package-lock.json
+
+      - name: Install dependencies
+        working-directory: application/my-app
+        run: npm ci
+
+      - name: Run unit tests
+        working-directory: application/my-app
+        run: CI=true npm test -- --watchAll=false
+
+      - name: Application build
+        env:
+          REACT_APP_BUILD_VERSION: ${{ github.run_number }}
+        run: SOURCE_DIR="$GITHUB_WORKSPACE/application/my-app" VERSION=${{ github.run_number }} scripts/build.sh
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+
+      - name: Static code analysis
+        uses: github/codeql-action/analyze@v3
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform format check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform initialize and validate
+        shell: bash
+        run: |
+          cd terraform
+          terraform init -backend=false
+          terraform validate
+          for environment in dev qa stg prd; do
+            terraform plan -input=false -var-file="environments/$environment.tfvars" -var="build_number=${{ github.run_number }}" -var="artifact_path=$PWD/../dist/interview-react-app-${{ github.run_number }}.zip"
+          done
+
+      - name: Verify artifact integrity
+        run: |
+          artifact=$(find dist -maxdepth 1 -name 'interview-react-app-*.zip' -print -quit)
+          test -n "$artifact"
+          sha256sum -c "${artifact}.sha256"
+
+      - name: Publish build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: interview-react-app-${{ github.run_number }}
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            dist/interview-react-app-*.zip
+            dist/interview-react-app-*.zip.sha256
+            dist/build.json

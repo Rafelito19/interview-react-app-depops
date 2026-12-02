@@ -1,0 +1,9 @@
+dist/
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+node_modules/
+.DS_Store
+*.log
+terraform/token.txt

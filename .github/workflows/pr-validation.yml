@@ -1,0 +1,13 @@
+name: Pull request validation
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  validation:
+    uses: ./.github/workflows/ci.yml

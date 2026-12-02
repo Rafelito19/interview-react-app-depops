@@ -1,0 +1,69 @@
+INTERVIEW-REACT-APP — DEMO SCRIPT
+
+1. BUILD
+
+A build has no environment:
+
+cd terraform/build
+terraform init -backend=false
+terraform apply -auto-approve
+
+The build number increases automatically.
+Show:
+
+cd ../..
+cat dist/latest-build.txt
+
+
+2. DEPLOY TO DEV
+
+From terraform/deploy:
+
+terraform init -backend=false
+terraform apply -auto-approve -var-file=environments/dev.tfvars
+
+DEV reads the build number from dist/latest-build.txt.
+Build number selection is not passed to Terraform.
+
+The deployment copies the artifact and starts the app automatically.
+Open:
+http://127.0.0.1:3001
+
+
+3. PROMOTE TO QA
+
+terraform apply -auto-approve -var-file=environments/qa.tfvars
+
+QA automatically uses the build deployed to DEV and starts immediately.
+Open:
+http://127.0.0.1:3002
+
+
+4. PROMOTE TO STG
+
+terraform apply -auto-approve -var-file=environments/stg.tfvars
+
+STG automatically uses the build deployed to QA and starts immediately.
+Open:
+http://127.0.0.1:3003
+
+
+5. PROMOTE TO PRD
+
+terraform apply -auto-approve -var-file=environments/prd.tfvars
+
+PRD automatically uses the build deployed to STG and starts immediately.
+Open:
+http://127.0.0.1:3004
+
+Promotion order:
+DEV → QA → STG → PRD
+
+
+KEY MESSAGE
+
+Build is one global operation.
+Deploy is environment-specific.
+Deployment copies and serves the application immediately.
+Terraform build and deploy have separate roots.
+Azure resources are disabled for local-only operation.
