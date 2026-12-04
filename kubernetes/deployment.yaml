@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: interview-react-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: interview-react-app
+  template:
+    metadata:
+      labels:
+        app: interview-react-app
+    spec:
+      containers:
+        - name: app
+          image: acr-interview.azurecr.io/interview-react-app:BUILD_NUMBER
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 20

@@ -103,19 +103,19 @@ terraform/build/               Environment-independent Terraform build root
 terraform/deploy/              Environment-dependent Terraform deploy root
 terraform/environments/        Shared environment tfvars
 terraform/modules/local_demo/  Local deployment module
-terraform/modules/azure/       Disabled Azure future-state module
+terraform/modules/azure/       Disabled AKS and ACR future-state module
+kubernetes/                    Deployment, Service, and HPA manifests
+Dockerfile                     Container image definition
 scripts/build.sh               Build, test, and package script
 scripts/deploy.sh              Verification and local promotion script
 scripts/serve.sh               Local environment server
+scripts/deploy-kubernetes.sh   Kubernetes promotion demonstration
 DEMO_PRESENTATION.txt          15-minute demo script
 ```
 
 ## GitHub workflows
 
-- `build.yml`: builds once and publishes a numbered artifact.
-- `deploy.yml`: deploys a build to DEV or promotes the existing build through environments.
-- `pr-validation.yml`: runs pull request validation through the reusable CI workflow.
-- `ci.yml`: reusable application, security, static analysis, and Terraform checks.
+- `pr-validation.yml`: Pull request validation
 
 Pull requests validate application tests, application build, npm audit, CodeQL, Terraform formatting, initialization, and environment plans.
 
@@ -129,4 +129,4 @@ cd ../deploy && terraform init -backend=false && terraform validate
 
 ## Azure future implementation
 
-The Azure module is present but disabled. Real Azure deployment can be enabled later with Azure Static Web Apps or Storage static websites, GitHub OIDC authentication, environment-specific resource groups, and Azure state storage. This implementation deliberately does not create Azure resources or require Azure credentials.
+The Azure module is present but disabled. Real deployment can use Azure Container Registry and AKS, GitHub OIDC authentication, environment-specific clusters or namespaces, remote Terraform state, and Kubernetes manifests. This implementation deliberately does not create Azure resources or require Azure credentials.

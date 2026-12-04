@@ -60,6 +60,20 @@ Promotion order:
 DEV → QA → STG → PRD
 
 
+AZURE AND KUBERNETES FUTURE STATE
+
+The Azure module is disabled today. A real implementation would create:
+- Azure Container Registry
+- AKS cluster
+- Environment namespaces or separate clusters
+- Kubernetes Deployment and Service
+- Horizontal Pod Autoscaler
+- GitHub OIDC authentication
+
+Build 3 would produce one immutable container image.
+The same image digest would be promoted through DEV, QA, STG, and PRD.
+
+
 KEY MESSAGE
 
 Build is one global operation.

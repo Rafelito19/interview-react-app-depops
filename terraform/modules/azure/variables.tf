@@ -19,3 +19,9 @@ variable "enabled" {
   type        = bool
   default     = false
 }
+
+variable "vm_size" {
+  description = "AKS node VM size"
+  type        = string
+  default     = "Standard_B2s"
+}
